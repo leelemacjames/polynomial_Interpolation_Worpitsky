@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Four Interpolation Methods: Deep Dive</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-style: italic;
+        }
+
+        .control-panel {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+        }
+
+        .data-points {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .point {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .point.adjustable {
+            background: linear-gradient(135deg, #ffeaa7 0%, #fdcb6e 100%);
+            border: 3px solid #e17055;
+        }
+
+        .point-label {
+            font-weight: bold;
+            color: #2d3436;
+            margin-bottom: 5px;
+        }
+
+        .point-value {
+            font-size: 1.5em;
+            color: #667eea;
+            font-weight: bold;
+        }
+
+        .slider-container {
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #2d3436;
+        }
+
+        .slider {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #dfe6e9;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #e17055;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .tab {
+            padding: 15px 30px;
+            background: #dfe6e9;
+            border: none;
+            border-radius: 8px 8px 0 0;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .tab:hover {
+            background: #b2bec3;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tab-content {
+            display: none;
+            background: #f8f9fa;
+            padding: 30px;
+            border-radius: 12px;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .result-box {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 5px solid #667eea;
+        }
+
+        .result-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #2d3436;
+            margin-bottom: 10px;
+        }
+
+        .polynomial {
+            font-family: 'Courier New', monospace;
+            font-size: 1.1em;
+            color: #667eea;
+            font-weight: bold;
+            padding: 10px;
+            background: #f0f3ff;
+            border-radius: 4px;
+        }
+
+        .steps {
+            margin-top: 20px;
+        }
+
+        .step {
+            background: white;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #00b894;
+        }
+
+        .step-title {
+            font-weight: bold;
+            color: #00b894;
+            margin-bottom: 8px;
+        }
+
+        .matrix {
+            font-family: 'Courier New', monospace;
+            white-space: pre;
+            background: #2d3436;
+            color: #00ff88;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 0.9em;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+
+        th, td {
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #ddd;
+        }
+
+        th {
+            background: #667eea;
+            color: white;
+        }
+
+        .verification {
+            background: #d1f2eb;
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 5px solid #00b894;
+            margin-top: 30px;
+        }
+
+        .verification h3 {
+            color: #00b894;
+            margin-bottom: 15px;
+        }
+
+        .verification-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+
+        .verification-point {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+        }
+
+        .verification-point.match {
+            border: 3px solid #00b894;
+        }
+
+        .verification-point.mismatch {
+            border: 3px solid #d63031;
+            background: #ffe5e5;
+        }
+
+        @media (max-width: 768px) {
+            .tabs {
+                flex-direction: column;
+            }
+            .tab {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Four Interpolation Methods: Deep Dive</h1>
+        <div class="subtitle">Same Polynomial, Four Perspectives Lee McCullochJames@</div>
+
+        <div class="control-panel">
+            <div class="data-points">
+                <div class="point">
+                    <div class="point-label">q(0)</div>
+                    <div class="point-value">7</div>
+                </div>
+                <div class="point">
+                    <div class="point-label">q(1)</div>
+                    <div class="point-value">7</div>
+                </div>
+                <div class="point">
+                    <div class="point-label">q(2)</div>
+                    <div class="point-value">61</div>
+                </div>
+                <div class="point">
+                    <div class="point-label">q(3)</div>
+                    <div class="point-value">289</div>
+                </div>
+                <div class="point adjustable">
+                    <div class="point-label">q(4) - ADJUSTABLE</div>
+                    <div class="point-value" id="q4-display">883</div>
+                </div>
+            </div>
+
+            <div class="slider-container">
+                <div class="slider-label">
+                    <span>Adjust q(4):</span>
+                    <span id="slider-value">883</span>
+                </div>
+                <input type="range" min="0" max="2000" value="883" class="slider" id="q4-slider">
+            </div>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('vandermonde')">🔢 Vandermonde</button>
+            <button class="tab" onclick="showTab('newton')">📈 Newton</button>
+            <button class="tab" onclick="showTab('worpitsky')">🎯 Worpitsky</button>
+            <button class="tab" onclick="showTab('lagrange')">🌐 Lagrange</button>
+        </div>
+
+        <div id="vandermonde" class="tab-content active">
+            <div class="result-box">
+                <div class="result-title">Configuration Space (Global Perspective)</div>
+                <div class="polynomial" id="vandermonde-poly"></div>
+            </div>
+            <div class="steps" id="vandermonde-steps"></div>
+        </div>
+
+        <div id="newton" class="tab-content">
+            <div class="result-box">
+                <div class="result-title">Progressive Path (Semi-Local Perspective)</div>
+                <div class="polynomial" id="newton-poly"></div>
+            </div>
+            <div class="steps" id="newton-steps"></div>
+        </div>
+
+        <div id="worpitsky" class="tab-content">
+            <div class="result-box">
+                <div class="result-title">Discrete Jet at n=0 (Fully Local Perspective)</div>
+                <div class="polynomial" id="worpitsky-poly"></div>
+            </div>
+            <div class="steps" id="worpitsky-steps"></div>
+        </div>
+
+        <div id="lagrange" class="tab-content">
+            <div class="result-box">
+                <div class="result-title">Basis Functions (Constructive Approach)</div>
+                <div class="polynomial" id="lagrange-poly"></div>
+            </div>
+            <div class="steps" id="lagrange-steps"></div>
+        </div>
+
+        <div class="verification">
+            <h3>✓ Verification: All Methods Produce Same Polynomial</h3>
+            <div class="verification-grid" id="verification-grid"></div>
+        </div>
+    </div>
+
+    <script>
+        const fixedPoints = [7, 7, 61, 289];
+        let q4 = 883;
+
+        const slider = document.getElementById('q4-slider');
+        const sliderValue = document.getElementById('slider-value');
+        const q4Display = document.getElementById('q4-display');
+
+        slider.addEventListener('input', function() {
+            q4 = parseInt(this.value);
+            sliderValue.textContent = q4;
+            q4Display.textContent = q4;
+            updateAllMethods();
+        });
+
+        function showTab(tabName) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById(tabName).classList.add('active');
+        }
+
+        function formatPolynomial(coeffs) {
+            let terms = [];
+            for (let i = coeffs.length - 1; i >= 0; i--) {
+                const coeff = coeffs[i];
+                if (Math.abs(coeff) < 1e-10) continue;
+                
+                let term = '';
+                const absCoeff = Math.abs(coeff);
+                const roundedCoeff = Math.round(coeff * 100) / 100;
+                const sign = coeff > 0 ? '+' : '-';
+                
+                if (i === 0) {
+                    term = `${sign} ${Math.abs(roundedCoeff)}`;
+                } else if (i === 1) {
+                    term = Math.abs(roundedCoeff) === 1 ? `${sign} x` : `${sign} ${Math.abs(roundedCoeff)}x`;
+                } else {
+                    term = Math.abs(roundedCoeff) === 1 ? `${sign} x^${i}` : `${sign} ${Math.abs(roundedCoeff)}x^${i}`;
+                }
+                
+                terms.push(term);
+            }
+            
+            let result = terms.join(' ').trim();
+            if (result.startsWith('+')) result = result.substring(2);
+            return result || '0';
+        }
+
+        function solveVandermonde() {
+            const y = [...fixedPoints, q4];
+            const n = 5;
+            
+            // Build Vandermonde matrix
+            const V = [];
+            for (let i = 0; i < n; i++) {
+                const row = [];
+                for (let j = 0; j < n; j++) {
+                    row.push(Math.pow(i, j));
+                }
+                V.push(row);
+            }
+            
+            // Create augmented matrix
+            const augmented = V.map((row, i) => [...row, y[i]]);
+            
+            // Forward elimination
+            for (let i = 0; i < n; i++) {
+                // Partial pivoting
+                let maxRow = i;
+                for (let k = i + 1; k < n; k++) {
+                    if (Math.abs(augmented[k][i]) > Math.abs(augmented[maxRow][i])) {
+                        maxRow = k;
+                    }
+                }
+                [augmented[i], augmented[maxRow]] = [augmented[maxRow], augmented[i]];
+                
+                // Eliminate column
+                for (let k = i + 1; k < n; k++) {
+                    const factor = augmented[k][i] / augmented[i][i];
+                    for (let j = i; j <= n; j++) {
+                        augmented[k][j] -= factor * augmented[i][j];
+                    }
+                }
+            }
+            
+            // Back substitution
+            const coeffs = new Array(n);
+            for (let i = n - 1; i >= 0; i--) {
+                coeffs[i] = augmented[i][n];
+                for (let j = i + 1; j < n; j++) {
+                    coeffs[i] -= augmented[i][j] * coeffs[j];
+                }
+                coeffs[i] /= augmented[i][i];
+            }
+            
+            // Show steps
+            let steps = `<div class="step">
+                <div class="step-title">Step 1: Build Vandermonde Matrix</div>
+                V[i,j] = i^j for i,j ∈ {0,1,2,3,4}<br><br>
+                <table>
+                    <tr><th>i</th><th>1</th><th>x</th><th>x²</th><th>x³</th><th>x⁴</th><th>q(i)</th></tr>`;
+            
+            for (let i = 0; i < n; i++) {
+                steps += `<tr><td>${i}</td>`;
+                for (let j = 0; j < n; j++) {
+                    steps += `<td>${V[i][j]}</td>`;
+                }
+                steps += `<td>${y[i]}</td></tr>`;
+            }
+            
+            steps += `</table></div>
+                <div class="step">
+                    <div class="step-title">Step 2: Gaussian Elimination</div>
+                    Forward elimination with partial pivoting, then back substitution.
+                </div>
+                <div class="step">
+                    <div class="step-title">Step 3: Extract Coefficients</div>
+                    [a₀, a₁, a₂, a₃, a₄] = [${coeffs.map(c => c.toFixed(2)).join(', ')}]
+                </div>`;
+            
+            document.getElementById('vandermonde-steps').innerHTML = steps;
+            return coeffs;
+        }
+
+        function solveNewton() {
+            const x = [0, 1, 2, 3, 4];
+            const y = [...fixedPoints, q4];
+            const n = 5;
+            
+            // Build divided difference table
+            const table = [y.slice()];
+            for (let j = 1; j < n; j++) {
+                const row = [];
+                for (let i = 0; i < n - j; i++) {
+                    row.push((table[j-1][i+1] - table[j-1][i]) / (x[i+j] - x[i]));
+                }
+                table.push(row);
+            }
+            
+            // Newton coefficients are on the diagonal
+            const newtonCoeffs = table.map(row => row[0]);
+            
+            // Convert to standard form: expand (x-x0)(x-x1)... step by step
+            let coeffs = [newtonCoeffs[0]];
+            let basisPoly = [1];
+            
+            for (let i = 1; i < n; i++) {
+                // Multiply basisPoly by (x - x[i-1])
+                const newBasis = new Array(basisPoly.length + 1).fill(0);
+                for (let j = 0; j < basisPoly.length; j++) {
+                    newBasis[j] -= basisPoly[j] * x[i-1];
+                    newBasis[j+1] += basisPoly[j];
+                }
+                basisPoly = newBasis;
+                
+                // Add newtonCoeffs[i] * basisPoly to coeffs
+                while (coeffs.length < basisPoly.length) coeffs.push(0);
+                for (let j = 0; j < basisPoly.length; j++) {
+                    coeffs[j] += newtonCoeffs[i] * basisPoly[j];
+                }
+            }
+            
+            // Show steps
+            let steps = `<div class="step">
+                <div class="step-title">Step 1: Build Divided Difference Table</div>
+                <table>
+                    <tr><th>x</th><th>f[x]</th><th>f[x,x+1]</th><th>f[x,x+1,x+2]</th><th>f[x,x+1,x+2,x+3]</th><th>f[x,...,x+4]</th></tr>`;
+            
+            for (let i = 0; i < n; i++) {
+                steps += `<tr><td>${x[i]}</td>`;
+                for (let j = 0; j < n; j++) {
+                    if (i + j < n && table[j] && table[j][i] !== undefined) {
+                        steps += `<td>${table[j][i].toFixed(2)}</td>`;
+                    } else {
+                        steps += `<td>-</td>`;
+                    }
+                }
+                steps += `</tr>`;
+            }
+            
+            steps += `</table></div>
+                <div class="step">
+                    <div class="step-title">Step 2: Newton Form</div>
+                    p(x) = ${newtonCoeffs[0].toFixed(2)}`;
+            
+            for (let i = 1; i < n; i++) {
+                steps += ` + ${newtonCoeffs[i].toFixed(2)}`;
+                for (let j = 0; j < i; j++) {
+                    steps += `(x - ${x[j]})`;
+                }
+            }
+            
+            steps += `</div>
+                <div class="step">
+                    <div class="step-title">Step 3: Convert to Standard Form</div>
+                    Expand the product terms to get standard polynomial form.
+                </div>`;
+            
+            document.getElementById('newton-steps').innerHTML = steps;
+            return coeffs;
+        }
+
+        function solveWorpitsky() {
+            const y = [...fixedPoints, q4];
+            const n = 5;
+            
+            // Compute forward differences at x=0
+            const diffTable = [y.slice()];
+            for (let order = 1; order < n; order++) {
+                const diff = [];
+                for (let i = 0; i < n - order; i++) {
+                    diff.push(diffTable[order-1][i+1] - diffTable[order-1][i]);
+                }
+                diffTable.push(diff);
+            }
+            
+            const deltas = diffTable.map(row => row[0]);
+            
+            // Build matrix M where M[k,j] = coefficient of x^j in binomial(x,k)
+            // binomial(x,k) = x(x-1)...(x-k+1) / k!
+            const M = [];
+            for (let k = 0; k < n; k++) {
+                let coeffs = [1];
+                for (let i = 0; i < k; i++) {
+                    const newCoeffs = new Array(coeffs.length + 1).fill(0);
+                    for (let j = 0; j < coeffs.length; j++) {
+                        newCoeffs[j] -= coeffs[j] * i;
+                        newCoeffs[j+1] += coeffs[j];
+                    }
+                    coeffs = newCoeffs;
+                }
+                
+                // Divide by k!
+                let factorial = 1;
+                for (let i = 1; i <= k; i++) factorial *= i;
+                coeffs = coeffs.map(c => c / factorial);
+                
+                // Pad to length n
+                while (coeffs.length < n) coeffs.push(0);
+                M.push(coeffs);
+            }
+            
+            // Coefficients are M^T * deltas
+            const coeffs = new Array(n).fill(0);
+            for (let i = 0; i < n; i++) {
+                for (let k = 0; k < n; k++) {
+                    coeffs[i] += M[k][i] * deltas[k];
+                }
+            }
+            
+            // Show steps
+            let steps = `<div class="step">
+                <div class="step-title">Step 1: Compute Forward Differences at n=0</div>
+                <table>
+                    <tr><th>Order</th><th>Δ⁰</th><th>Δ¹</th><th>Δ²</th><th>Δ³</th><th>Δ⁴</th></tr>`;
+            
+            for (let i = 0; i < n; i++) {
+                steps += `<tr><td>${i}</td>`;
+                for (let j = 0; j < n; j++) {
+                    if (j < n - i && diffTable[i] && diffTable[i][j] !== undefined) {
+                        steps += `<td>${diffTable[i][j].toFixed(2)}</td>`;
+                    } else {
+                        steps += `<td>-</td>`;
+                    }
+                }
+                steps += `</tr>`;
+            }
+            
+            steps += `</table></div>
+                <div class="step">
+                    <div class="step-title">Step 2: Difference Tower at n=0</div>
+                    [Δ⁰q(0), Δ¹q(0), Δ²q(0), Δ³q(0), Δ⁴q(0)] = [${deltas.map(d => d.toFixed(2)).join(', ')}]
+                </div>
+                <div class="step">
+                    <div class="step-title">Step 3: Newton Forward Difference Formula</div>
+                    p(x) = Σ Δᵏq(0) · C(x,k)<br>
+                    where C(x,k) = x(x-1)···(x-k+1)/k!
+                </div>
+                <div class="step">
+                    <div class="step-title">Step 4: Convert to Standard Form</div>
+                    Expand each binomial term and collect coefficients<br>
+                    [a₀, a₁, a₂, a₃, a₄] = [${coeffs.map(c => c.toFixed(2)).join(', ')}]
+                </div>`;
+            
+            document.getElementById('worpitsky-steps').innerHTML = steps;
+            return coeffs;
+        }
+
+        function solveLagrange() {
+            const x = [0, 1, 2, 3, 4];
+            const y = [...fixedPoints, q4];
+            const n = 5;
+            
+            const coeffs = new Array(n).fill(0);
+            const lagrangePolys = [];
+            
+            for (let i = 0; i < n; i++) {
+                // Build Li(x)
+                let Li = [1];
+                let denom = 1;
+                
+                for (let j = 0; j < n; j++) {
+                    if (i !== j) {
+                        // Multiply Li by (x - x[j])
+                        const newLi = [0];
+                        for (let k = 0; k < Li.length; k++) {
+                            newLi[k] -= Li[k] * x[j];
+                            newLi[k+1] = (newLi[k+1] || 0) + Li[k];
+                        }
+                        Li = newLi;
+                        denom *= (x[i] - x[j]);
+                    }
+                }
+                
+                // Divide by denominator
+                Li = Li.map(c => c / denom);
+                lagrangePolys.push(Li);
+                
+                // Add y[i] * Li to coeffs
+                for (let k = 0; k < Li.length; k++) {
+                    coeffs[k] += y[i] * Li[k];
+                }
+            }
+            
+            // Show steps
+            let steps = `<div class="step">
+                <div class="step-title">Step 1: Build Lagrange Basis Polynomials</div>`;
+            
+            for (let i = 0; i < n; i++) {
+                steps += `<strong>L${i}(x)</strong> = `;
+                let terms = [];
+                for (let j = 0; j < n; j++) {
+                    if (i !== j) terms.push(`(x - ${x[j]})`);
+                }
+                steps += terms.join(' · ') + ` / ${lagrangePolys[i].reduce((acc, c, idx) => acc + c * Math.pow(x[i], idx), 0).toFixed(0)}<br>`;
+            }
+            
+            steps += `</div>
+                <div class="step">
+                    <div class="step-title">Step 2: Combine Weighted Basis Polynomials</div>
+                    p(x) = Σ q(i) · Li(x) for i = 0 to 4
+                </div>
+                <div class="step">
+                    <div class="step-title">Step 3: Extract Coefficients</div>
+                    [a₀, a₁, a₂, a₃, a₄] = [${coeffs.map(c => c.toFixed(2)).join(', ')}]
+                </div>`;
+            
+            document.getElementById('lagrange-steps').innerHTML = steps;
+            return coeffs;
+        }
+
+        function evaluatePolynomial(coeffs, x) {
+            let result = 0;
+            for (let i = 0; i < coeffs.length; i++) {
+                result += coeffs[i] * Math.pow(x, i);
+            }
+            return result;
+        }
+
+        function updateAllMethods() {
+            const vandermondeCoeffs = solveVandermonde();
+            const newtonCoeffs = solveNewton();
+            const worpitskyCoeffs = solveWorpitsky();
+            const lagrangeCoeffs = solveLagrange();
+            
+            document.getElementById('vandermonde-poly').textContent = 
+                'p(x) = ' + formatPolynomial(vandermondeCoeffs);
+            document.getElementById('newton-poly').textContent = 
+                'p(x) = ' + formatPolynomial(newtonCoeffs);
+            document.getElementById('worpitsky-poly').textContent = 
+                'p(x) = ' + formatPolynomial(worpitskyCoeffs);
+            document.getElementById('lagrange-poly').textContent = 
+                'p(x) = ' + formatPolynomial(lagrangeCoeffs);
+            
+            // Verification
+            const testPoints = [0, 1, 2, 3, 4];
+            const expectedValues = [...fixedPoints, q4];
+            const verificationGrid = document.getElementById('verification-grid');
+            verificationGrid.innerHTML = '';
+            
+            testPoints.forEach((x, i) => {
+                const vandVal = evaluatePolynomial(vandermondeCoeffs, x);
+                const newtonVal = evaluatePolynomial(newtonCoeffs, x);
+                const worpVal = evaluatePolynomial(worpitskyCoeffs, x);
+                const lagrVal = evaluatePolynomial(lagrangeCoeffs, x);
+                
+                const allMatch = Math.abs(vandVal - expectedValues[i]) < 0.1 &&
+                                Math.abs(newtonVal - expectedValues[i]) < 0.1 &&
+                                Math.abs(worpVal - expectedValues[i]) < 0.1 &&
+                                Math.abs(lagrVal - expectedValues[i]) < 0.1;
+                
+                const pointDiv = document.createElement('div');
+                pointDiv.className = `verification-point ${allMatch ? 'match' : 'mismatch'}`;
+                pointDiv.innerHTML = `
+                    <strong>x = ${x}</strong><br>
+                    Expected: ${expectedValues[i]}<br>
+                    V: ${vandVal.toFixed(2)}<br>
+                    N: ${newtonVal.toFixed(2)}<br>
+                    W: ${worpVal.toFixed(2)}<br>
+                    L: ${lagrVal.toFixed(2)}
+                `;
+                verificationGrid.appendChild(pointDiv);
+            });
+        }
+
+        // Initial computation
+        updateAllMethods();
+    </script>
+</body>
+</html>
+
